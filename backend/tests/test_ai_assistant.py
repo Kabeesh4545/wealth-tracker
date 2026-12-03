@@ -135,8 +135,17 @@ def test_openai_failure_fallback(mock_create, client, token_headers):
         assert "couldn't generate a reliable explanation" in data["answer"]
         assert data["disclaimer"] == "This information is for educational budgeting and planning purposes and is not financial advice."
 
-def test_missing_key_fallback(client, token_headers):
-    # Temporarily set API key to empty string
+def test_missing_key_fallback(client, token_headers, db_session):
+    # When OPENAI_API_KEY is empty, built-in deterministic agent handles financial queries
+    user = db_session.query(User).filter(User.email == "test@example.com").first()
+    prof = db_session.query(FinancialProfile).filter(FinancialProfile.user_id == user.id).first()
+    if prof:
+        prof.monthly_salary = 50000.0
+    else:
+        prof = FinancialProfile(user_id=user.id, age=30, city="Mumbai", employment_type="Employee", monthly_salary=50000.0, housing_type="Other")
+        db_session.add(prof)
+    db_session.commit()
+
     with patch.object(ai_config, "OPENAI_API_KEY", ""):
         res = client.post(
             "/api/assistant/chat",
@@ -145,7 +154,81 @@ def test_missing_key_fallback(client, token_headers):
         )
         assert res.status_code == 200
         data = res.json()
-        assert "currently unavailable" in data["answer"]
+        assert data["intent"] == "budget_explanation"
+        assert "₹50,000" in data["answer"]
+        assert len(data["financial_values"]) > 0
+
+
+def test_vehicle_loan_affordability_without_price(client, token_headers, db_session):
+    # User asks "i have plan to buy new vechile through loan" (including typo) without API key
+    user = db_session.query(User).filter(User.email == "test@example.com").first()
+    prof = db_session.query(FinancialProfile).filter(FinancialProfile.user_id == user.id).first()
+    if prof:
+        prof.monthly_salary = 60000.0
+    else:
+        prof = FinancialProfile(user_id=user.id, age=28, city="Coimbatore", employment_type="Employee", monthly_salary=60000.0, housing_type="Other")
+        db_session.add(prof)
+    db_session.commit()
+
+    with patch.object(ai_config, "OPENAI_API_KEY", ""):
+        res = client.post(
+            "/api/assistant/chat",
+            json={"message": "i have plan to buy new vechile through loan"},
+            headers=token_headers
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["intent"] == "purchase_loan_affordability"
+        assert "emi" in data["answer"].lower()
+        labels = [fv["label"] for fv in data["financial_values"]]
+        assert "Recommended Monthly EMI" in labels
+        assert "Max Safe Monthly EMI" in labels
+
+
+def test_vehicle_loan_affordability_with_price_and_tenure(client, token_headers, db_session):
+    user = db_session.query(User).filter(User.email == "test@example.com").first()
+    prof = db_session.query(FinancialProfile).filter(FinancialProfile.user_id == user.id).first()
+    if prof:
+        prof.monthly_salary = 70000.0
+    else:
+        prof = FinancialProfile(user_id=user.id, age=29, city="Coimbatore", employment_type="Employee", monthly_salary=70000.0, housing_type="Other")
+        db_session.add(prof)
+    db_session.commit()
+
+    with patch.object(ai_config, "OPENAI_API_KEY", ""):
+        res = client.post(
+            "/api/assistant/chat",
+            json={"message": "Can I buy a bike for 1.5 lakh through loan for 2 years?"},
+            headers=token_headers
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["intent"] == "purchase_loan_affordability"
+        assert "24 months" in data["answer"] or any("24" in fv["label"] for fv in data["financial_values"])
+        assert any("Calculated EMI" in fv["label"] for fv in data["financial_values"])
+
+
+def test_vehicle_loan_not_recommended_high_debt(client, token_headers, db_session):
+    user = db_session.query(User).filter(User.email == "test@example.com").first()
+    prof = db_session.query(FinancialProfile).filter(FinancialProfile.user_id == user.id).first()
+    if prof:
+        prof.monthly_salary = 30000.0
+    else:
+        prof = FinancialProfile(user_id=user.id, age=26, city="Coimbatore", employment_type="Employee", monthly_salary=30000.0, housing_type="Other")
+        db_session.add(prof)
+    db_session.add(Loan(user_id=user.id, loan_type="Personal Loan", outstanding_amount=300000.0, monthly_emi=15000.0, interest_rate=12.0, remaining_tenure_months=24))
+    db_session.commit()
+
+    with patch.object(ai_config, "OPENAI_API_KEY", ""):
+        res = client.post(
+            "/api/assistant/chat",
+            json={"message": "I want to buy a new car through loan"},
+            headers=token_headers
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["intent"] == "purchase_loan_affordability"
+        assert "not recommended" in data["answer"].lower()
 
 def test_read_only_safety(client, token_headers, db_session):
     user = db_session.query(User).filter(User.email == "test@example.com").first()

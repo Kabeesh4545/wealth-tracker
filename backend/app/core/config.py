@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: Optional[str] = None
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     CORS_ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174"
-    CORS_ORIGIN_REGEX: Optional[str] = r"^(https:\/\/.*\.vercel\.app|http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?)$"
+    CORS_ORIGIN_REGEX: Optional[str] = r"^(https:\/\/.*\.(vercel\.app|onrender\.com)|http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?)$"
     
     # Rate Limiting Configuration (Section 4)
     LOGIN_RATE_LIMIT: int = 120

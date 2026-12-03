@@ -53,7 +53,8 @@ def build_user_financial_context(
     user: User,
     intent: str,
     simulation_result: Optional[Dict[str, Any]] = None,
-    scenario_type: Optional[str] = None
+    scenario_type: Optional[str] = None,
+    message: Optional[str] = None
 ) -> str:
     """
     Gathers structured context relative to the intent from existing backend services.
@@ -164,6 +165,14 @@ def build_user_financial_context(
             f"- Target Months Required: {ef['target_months']} months\n"
             f"- Status: {ef['status']}"
         )
+
+    elif intent == "purchase_loan_affordability":
+        from app.services.ai_assistant.affordability_engine import (
+            analyze_purchase_loan_affordability,
+            format_affordability_context
+        )
+        analysis = analyze_purchase_loan_affordability(db, user, message or "buy new vehicle through loan")
+        ctx_parts.append(format_affordability_context(analysis))
 
     elif intent == "debt_explanation":
         debt = plan["debt"]

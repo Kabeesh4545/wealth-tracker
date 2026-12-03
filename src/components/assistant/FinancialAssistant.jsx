@@ -1,25 +1,42 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Sparkles, AlertCircle, Bot, User, HelpCircle } from 'lucide-react';
+import { Send, Sparkles, AlertCircle, Bot, User, HelpCircle, Car, Calculator } from 'lucide-react';
 import { sendAssistantMessage } from '../../services/aiAssistantService';
+
+const INTENT_LABELS = {
+  purchase_loan_affordability: 'Loan & EMI Advisor',
+  cash_flow: 'Cash Flow',
+  budget_explanation: 'Budget & Limits',
+  debt_explanation: 'Debt Analysis',
+  emergency_fund: 'Emergency Fund',
+  investment_allocation: 'Investment Guide',
+  goal_progress: 'Financial Goals',
+  expense_analysis: 'Expense Analysis',
+  local_cost: 'Local Benchmarks',
+  what_if: 'What-If Simulation',
+  general_financial_question: 'Wealth Coach',
+  unsupported_request: 'Out of Scope',
+};
 
 export default function FinancialAssistant() {
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [loanAsset, setLoanAsset] = useState('vehicle');
+  const [loanPrice, setLoanPrice] = useState('');
+  const [loanTenureYears, setLoanTenureYears] = useState('3');
   const chatEndRef = useRef(null);
 
   const suggestedQuestions = [
+    "I have plan to buy new vehicle through loan",
+    "Can I afford a ₹1.5 lakh bike on EMI for 2 years?",
+    "Can I buy a ₹8 lakh car with 20% down payment?",
     "I have no savings idea, how much should I save?",
-    "Where should a beginner start investing with ₹500?",
     "Explain my Spend vs Save vs Invest limits",
-    "How can I build an emergency fund faster?",
-    "Why should I pick an Index Fund over stocks?",
-    "What happens if I reduce my lifestyle expenses?"
+    "How can I build an emergency fund faster?"
   ];
 
   useEffect(() => {
-    // Auto-scroll to bottom of conversation
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
@@ -31,10 +48,7 @@ export default function FinancialAssistant() {
       return;
     }
 
-    // Clear previous error
     setError('');
-
-    // Add user message to conversation list
     const userMsg = { sender: 'user', text };
     setMessages((prev) => [...prev, userMsg]);
     setInputValue('');
@@ -53,7 +67,6 @@ export default function FinancialAssistant() {
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {
       console.error("AI assistant query error:", err);
-      // Safe structured fallback display on network error
       const fallbackMsg = {
         sender: 'assistant',
         answer: err.response?.data?.detail || "I couldn't generate a reliable explanation right now. Please try again.",
@@ -68,17 +81,108 @@ export default function FinancialAssistant() {
     }
   };
 
+  const handleQuickLoanCheck = (e) => {
+    e.preventDefault();
+    if (loading) return;
+    const assetLabelMap = {
+      vehicle: 'new vehicle',
+      car: 'new car',
+      bike: 'new bike',
+      house: 'house',
+      laptop: 'laptop',
+    };
+    const assetText = assetLabelMap[loanAsset] || 'new vehicle';
+    const cleanPrice = loanPrice.replace(/,/g, '').trim();
+    const prompt = cleanPrice
+      ? `I have plan to buy a ${assetText} of ₹${cleanPrice} through loan for ${loanTenureYears} years`
+      : `I have plan to buy a ${assetText} through loan for ${loanTenureYears} years`;
+    handleSend(prompt);
+  };
+
   return (
     <div className="flex flex-col lg:flex-row gap-6 min-h-[500px]">
-      {/* Sidebar Suggestions */}
-      <div className="w-full lg:w-1/4 flex flex-col gap-4">
+      {/* Sidebar: Quick Loan Checker + Suggestions */}
+      <div className="w-full lg:w-1/3 xl:w-1/4 flex flex-col gap-4">
+        {/* Quick Loan & EMI Advisor Widget */}
+        <div className="premium-card bg-white border border-teal-100 rounded-2xl p-5 shadow-xs">
+          <h3 className="font-bold text-slate-800 text-sm mb-1.5 flex items-center gap-1.5">
+            <Car size={16} className="text-teal-600" />
+            Loan & EMI Affordability Check
+          </h3>
+          <p className="text-slate-400 text-[11px] font-semibold mb-3 leading-relaxed">
+            Check if you can buy via cash or EMI and see your exact safe monthly EMI.
+          </p>
+          <form onSubmit={handleQuickLoanCheck} className="space-y-2.5">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                Asset Type
+              </label>
+              <select
+                value={loanAsset}
+                onChange={(e) => setLoanAsset(e.target.value)}
+                disabled={loading}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-hidden focus:border-teal-500"
+              >
+                <option value="vehicle">New Vehicle (General)</option>
+                <option value="bike">Bike / Scooter (2-Wheeler)</option>
+                <option value="car">Car (4-Wheeler)</option>
+                <option value="house">Home / Property</option>
+                <option value="laptop">Laptop / Gadget</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  Price (₹, opt)
+                </label>
+                <input
+                  type="number"
+                  min="1000"
+                  placeholder="Auto"
+                  value={loanPrice}
+                  onChange={(e) => setLoanPrice(e.target.value)}
+                  disabled={loading}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 placeholder-slate-400 focus:outline-hidden focus:border-teal-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  Tenure
+                </label>
+                <select
+                  value={loanTenureYears}
+                  onChange={(e) => setLoanTenureYears(e.target.value)}
+                  disabled={loading}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 focus:outline-hidden focus:border-teal-500"
+                >
+                  <option value="1">1 Year</option>
+                  <option value="2">2 Years</option>
+                  <option value="3">3 Years</option>
+                  <option value="5">5 Years</option>
+                  <option value="7">7 Years</option>
+                  <option value="15">15 Years</option>
+                </select>
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-2.5 px-3 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+            >
+              <Calculator size={14} />
+              Calculate My EMI Plan
+            </button>
+          </form>
+        </div>
+
+        {/* Suggested Questions */}
         <div className="premium-card bg-slate-50 border border-slate-100 rounded-2xl p-5 shadow-xs">
           <h3 className="font-bold text-slate-800 text-sm mb-3 flex items-center gap-1.5">
             <HelpCircle size={16} className="text-teal-600" />
             Suggested Questions
           </h3>
           <p className="text-slate-400 text-xs font-semibold mb-4 leading-relaxed">
-            Click any prompt below to ask the assistant about your personal financial situation.
+            Click any prompt below to ask the agent about your personal financial situation.
           </p>
           <div className="flex flex-col gap-2.5">
             {suggestedQuestions.map((q, idx) => (
@@ -96,16 +200,16 @@ export default function FinancialAssistant() {
       </div>
 
       {/* Main Chat Interface */}
-      <div className="flex-1 flex flex-col premium-card bg-white border border-slate-100 rounded-2xl shadow-xl shadow-slate-100/30 overflow-hidden min-h-[550px] max-h-[700px]">
+      <div className="flex-1 flex flex-col premium-card bg-white border border-slate-100 rounded-2xl shadow-xl shadow-slate-100/30 overflow-hidden min-h-[550px] max-h-[750px]">
         {/* Header */}
         <div className="border-b border-slate-100 bg-slate-50/50 p-4 flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold text-slate-800 tracking-tight flex items-center gap-2">
               <Bot size={20} className="text-teal-600" />
-              AI Financial Assistant
+              Wealth Tracker AI Financial Agent
             </h1>
             <p className="text-slate-400 text-[11px] font-semibold mt-0.5">
-              Ask questions about your financial plan, goals, savings and investments.
+              Ask about buying a vehicle on loan, safe monthly EMI limits, savings, goals, or budget plan.
             </p>
           </div>
           <Sparkles className="text-teal-500 animate-pulse" size={18} />
@@ -114,20 +218,20 @@ export default function FinancialAssistant() {
         {/* Message Panel */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/30 scrollbar-thin">
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center p-8 opacity-75">
+            <div className="flex flex-col items-center justify-center h-full text-center p-8 opacity-85">
               <div className="w-12 h-12 bg-teal-50 text-teal-600 rounded-full flex items-center justify-center mb-3">
                 <Bot size={24} />
               </div>
-              <h3 className="font-bold text-slate-800 text-sm mb-1">Welcome to Assistant Chat!</h3>
-              <p className="text-slate-400 text-xs font-medium max-w-xs leading-relaxed">
-                Choose a suggested question on the left or type your query in the box below to begin.
+              <h3 className="font-bold text-slate-800 text-sm mb-1">Welcome to Your Financial & Loan Advisor Agent!</h3>
+              <p className="text-slate-400 text-xs font-medium max-w-sm leading-relaxed">
+                Ask naturally — for example: <span className="text-teal-700 font-semibold">"I have plan to buy new vehicle through loan"</span> — and I will check your income, surplus, and debts to calculate if it's possible and your exact monthly EMI.
               </p>
             </div>
           ) : (
             messages.map((msg, idx) => (
               <div
                 key={idx}
-                className={`flex gap-3 max-w-[85%] ${
+                className={`flex gap-3 max-w-[90%] ${
                   msg.sender === 'user' ? 'ml-auto flex-row-reverse' : ''
                 }`}
               >
@@ -155,8 +259,16 @@ export default function FinancialAssistant() {
                       <p>{msg.text}</p>
                     ) : (
                       <div className="space-y-3.5">
+                        {msg.intent && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">
+                              {INTENT_LABELS[msg.intent] || msg.intent}
+                            </span>
+                          </div>
+                        )}
+
                         {/* Main answer text */}
-                        <p className="text-slate-800 leading-normal">{msg.answer}</p>
+                        <p className="text-slate-800 leading-normal text-[13px]">{msg.answer}</p>
 
                         {/* Bullet Highlights */}
                         {msg.keyPoints && msg.keyPoints.length > 0 && (
@@ -178,14 +290,16 @@ export default function FinancialAssistant() {
                                 className="bg-slate-50 border border-slate-100 rounded-xl p-2.5 flex flex-col justify-between"
                               >
                                 <span className="text-[10px] text-slate-400 block">{fv.label}</span>
-                                <div className="flex items-baseline gap-1.5 mt-0.5">
+                                <div className="flex items-baseline gap-1.5 mt-0.5 flex-wrap">
                                   <span className="text-slate-800 font-extrabold text-sm">{fv.value}</span>
                                   {fv.change && (
                                     <span
-                                      className={`text-[9px] font-bold px-1 py-0.5 rounded ${
+                                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
                                         fv.change.startsWith('+')
                                           ? 'bg-green-50 text-green-600'
-                                          : 'bg-red-50 text-red-600'
+                                          : fv.change.startsWith('-')
+                                            ? 'bg-red-50 text-red-600'
+                                            : 'bg-teal-50 text-teal-700'
                                       }`}
                                     >
                                       {fv.change}
@@ -218,7 +332,7 @@ export default function FinancialAssistant() {
                 <Bot size={14} className="animate-spin" />
               </div>
               <div className="bg-white text-slate-400 border border-slate-100 rounded-2xl rounded-tl-none p-4 text-xs font-semibold flex items-center gap-2 shadow-xs">
-                <span className="animate-pulse">Analyzing your financial plan...</span>
+                <span className="animate-pulse">Calculating your affordability, EMI limits & financial plan...</span>
               </div>
             </div>
           )}
@@ -246,7 +360,7 @@ export default function FinancialAssistant() {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               disabled={loading}
-              placeholder="Ask about your finances..."
+              placeholder="Ask e.g. 'I have plan to buy new vehicle through loan'..."
               className="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-teal-500 focus:ring-1 focus:ring-teal-500/20 transition-all disabled:opacity-50"
             />
             <button
